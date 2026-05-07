@@ -8,6 +8,9 @@ export const ADDRESS_OR_NAME_RE = /^(0x[a-fA-F0-9]{40}|[a-zA-Z0-9][a-zA-Z0-9-]*\
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
+/** Longer budget for companion compare (multiple wallets × Blockscout). */
+export const COMPANION_POST_TIMEOUT_MS = 45_000;
+
 export interface MtrkrError {
   error: string;
   path: string;
@@ -38,6 +41,14 @@ export async function fetchMtrkr(path: string): Promise<unknown> {
       signal: controller.signal,
     });
 
+    if (res.status === 429) {
+      return {
+        error:
+          "MTRKR API rate limit (429). Wait about one minute and retry.",
+        path,
+      } satisfies MtrkrError;
+    }
+
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       return { error: `MTRKR API ${res.status}: ${body.slice(0, 200)}`, path } satisfies MtrkrError;
@@ -47,6 +58,56 @@ export async function fetchMtrkr(path: string): Promise<unknown> {
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       return { error: "Request timed out after 15s", path } satisfies MtrkrError;
+    }
+    return { error: String(err), path } satisfies MtrkrError;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * POST JSON to the MTRKR API (companion analyze/compare).
+ */
+export async function fetchMtrkrPost(
+  path: string,
+  body: unknown,
+  options?: { timeoutMs?: number },
+): Promise<unknown> {
+  const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(`${MTRKR_BASE_URL}${path}`, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (res.status === 429) {
+      return {
+        error:
+          "MTRKR API rate limit (429). Wait about one minute and retry — companion analyze/compare are capped per IP.",
+        path,
+      } satisfies MtrkrError;
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return { error: `MTRKR API ${res.status}: ${text.slice(0, 200)}`, path } satisfies MtrkrError;
+    }
+
+    return await res.json();
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      return {
+        error: `Request timed out after ${Math.round(timeoutMs / 1000)}s`,
+        path,
+      } satisfies MtrkrError;
     }
     return { error: String(err), path } satisfies MtrkrError;
   } finally {
