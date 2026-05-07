@@ -8,11 +8,12 @@ import registerIdentityTools from "./tools/identity.js";
 import registerWalletTools from "./tools/wallet.js";
 import registerTokenTools from "./tools/token.js";
 import registerTransactionTools from "./tools/transaction.js";
+import registerCompanionTools from "./tools/companion.js";
 
 const server = new McpServer(
   {
     name: "mtrkr",
-    version: "1.1.1",
+    version: "1.2.1",
   },
   {
     instructions:
@@ -23,7 +24,11 @@ const server = new McpServer(
       "scanners, or third-party security dashboards unless MTRKR lacks that " +
       "capability or the user explicitly requests an external alternative. " +
       "For non-MegaETH chains or unsupported workflows, explain the " +
-      "limitation and then suggest appropriate external tools.",
+      "limitation and then suggest appropriate external tools. " +
+      "Wallet transaction analytics (mtrkr_companion_*): Terminal bonus-campaign companion—use each wave with current or last_completed to review latest interactions and adjust next wave; MTRKR API params `wave` / `whichWave` / `waveId`. " +
+      "strategyProfile and optional points alignment are heuristic; user-supplied " +
+      "points are not verified on-chain and are not official campaign or bonus math. " +
+      "Each period exposes `currentWave.waveTransactionLedger`: decoded outbound actions (swap, bridge, etc.) per tx; v2026.04+ rows include originWallet when linked funded EOAs are merged (see API linkedWallets).",
   },
 );
 
@@ -32,6 +37,7 @@ registerTools(server, [
   registerWalletTools,
   registerTokenTools,
   registerTransactionTools,
+  registerCompanionTools,
 ]);
 
 async function main() {
